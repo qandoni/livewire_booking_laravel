@@ -30,8 +30,22 @@ new class extends Component
 
                 <!-- Navigation Links -->
                 <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
-                    <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" wire:navigate>
+                    <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                         {{ __('Dashboard') }}
+                    </x-nav-link>
+
+                    <x-nav-link :href="route('rooms.index')" :active="request()->routeIs('rooms.*')">
+                        {{ __('Караоке-румы') }}
+                    </x-nav-link>
+
+                    @role('admin')
+                    <x-nav-link :href="route('addons.index')" :active="request()->routeIs('addons.*')">
+                        {{ __('Допуслуги') }}
+                    </x-nav-link>
+                    @endrole
+
+                    <x-nav-link :href="route('booking.index')" :active="request()->routeIs('booking.*')">
+                        {{ __('Список бронирований') }}
                     </x-nav-link>
                 </div>
             </div>

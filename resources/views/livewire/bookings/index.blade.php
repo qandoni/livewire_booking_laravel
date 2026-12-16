@@ -32,7 +32,6 @@ new #[Layout('layouts.app')] class extends Component
 
         $term = trim($this->search);
         if ($term !== '') {
-            // SQLite LIKE не учитывает регистр кириллицы корректно.
             $roomIds = Room::pluck('name', 'id')
                 ->filter(fn ($name) => mb_stripos($name, $term) !== false)
                 ->keys();

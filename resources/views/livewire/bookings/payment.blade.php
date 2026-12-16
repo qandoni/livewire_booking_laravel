@@ -127,7 +127,7 @@ new #[Layout('layouts.app')] class extends Component
                 <button type="button" wire:click="pay" wire:loading.attr="disabled"
                         class="mt-6 w-full bg-gray-800 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded-md transition">
                     <span wire:loading.remove wire:target="pay">Оплатить {{ number_format($booking->total_price, 2, '.', ' ') }} ₽</span>
-                    <span wire:loading wire:target="pay">Обработка платежа...</span>
+                    <span wire:loading wire:target ="pay">Обработка платежа...</span>
                 </button>
             @endif
 

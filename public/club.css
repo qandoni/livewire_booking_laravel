@@ -51,15 +51,26 @@
 .cards .line {margin:auto 0 0;padding-top:23px;gap:10px}
 .cards .line b {font-size:19px}
 .cards button {color:#ac4537;font-size:14px;align-self:start}
-.cover {width:100%;height:210px;object-fit:cover}
+.cover {width:100%;height:210px;object-fit:contain}
 .missing {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:14px;color:#57746a;background:radial-gradient(ellipse at top left,#eff4ee,transparent),#d5e4dc}
-.upload .cover,form.club .cover {border-radius:16px;margin-bottom:20px}
+.upload :is(.room-photo,.missing),form.club :is(.room-photo,.missing) {border-radius:16px;margin-bottom:20px;overflow:hidden}
+.room-photo {width:100%;background:#eef2ee}
+.room-photo .photo-open {position:relative;display:block;width:100%;cursor:zoom-in}
+.room-photo .photo-open span,.encore .photo-viewer button {background:#102922db;color:white;font:600 14px/1.4 "Segoe UI",sans-serif;border-radius:20px;padding:7px 14px}
+.photo-open span {position:absolute;bottom:12px;right:12px}
+.cards .photo-open img {height:auto;aspect-ratio:3/2}
+.upload .photo-open img,form.club .photo-open img {height:auto;max-height:min(65vh,600px)}
+.photo-viewer {margin:auto;padding:0;max-width:96vw;max-height:96vh;background:transparent;overflow:visible}
+.photo-viewer::backdrop {background:#071510eb}
+.photo-viewer img {max-width:96vw;max-height:84vh;border-radius:12px;object-fit:contain}
+.encore .photo-viewer button {display:block;margin:0 0 10px auto;background:#fff;color:#14352c}
+body:has(.photo-viewer[open]) {overflow:hidden}
 .upload input {margin-bottom:14px}
 .cta,.encore :is(.bg-indigo-600,.bg-gray-800,.bg-blue-600) {display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(#19705f,#115749);border:1px solid #105245;color:white;padding:12px 18px;border-radius:12px;box-shadow:inset 0 1px #ffffff30,0 4px 10px #103d301a;font-size:14px;font-weight:600;text-transform:none;letter-spacing:0;line-height:1.4;transition:filter .2s}
 .cta:hover,.encore button:hover {filter:brightness(1.13)}
 .encore button:disabled {opacity:.45;cursor:not-allowed}
 form.club {max-width:920px}
-form.club .cover {height:155px}
+form.club .missing {height:155px}
 .times {display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:9px;margin-bottom:20px}
 .times:not(:has(button)) {display:block}
 .times button {border-radius:11px;background:#f5f8f6;padding:11px 4px;font-weight:600;border:1px solid var(--line);font-variant-numeric:tabular-nums}

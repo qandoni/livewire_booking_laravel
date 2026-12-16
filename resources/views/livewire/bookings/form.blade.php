@@ -54,7 +54,6 @@ new #[Layout('layouts.app')] class extends Component
     private const STEP = 30;
     private const CLEANUP = 15;
 
-    // Дата сеанса — день открытия зала, даже для начала в полночь.
     private function availableSlots(Room $room, bool $lock = false): array
     {
         $open = CarbonImmutable::parse($this->date)->setTime(12, 0);
@@ -78,7 +77,6 @@ new #[Layout('layouts.app')] class extends Component
             $candidates[] = $start;
         }
 
-        // Добавляем границы свободных окон без округления до получаса.
         foreach ($busy as [$before, $after]) {
             $candidates[] = $after->toImmutable();
             $candidates[] = $before->toImmutable()->subMinutes($duration);

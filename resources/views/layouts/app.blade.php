@@ -13,7 +13,7 @@
 
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
-        <link rel="stylesheet" href="/club.css?v=3">
+        <link rel="stylesheet" href="/club.css?v=4">
     </head>
     <body class="encore app font-sans antialiased">
         <div class="min-h-screen bg-gray-100">

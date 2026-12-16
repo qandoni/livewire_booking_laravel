@@ -102,7 +102,7 @@ new #[Layout('layouts.app')] class extends Component
             <form wire:submit="save" class="space-y-4">
                 <div class="upload">
                     @if($photo && in_array($photo->getMimeType(),['image/jpeg','image/png','image/webp']) && $photo->isPreviewable())
-                        <img class="cover" src="{{ $photo->temporaryUrl() }}" alt="Новое фото">
+                        <x-room-photo :preview="$photo->temporaryUrl()" />
                     @elseif($removePhoto)
                         <x-room-photo />
                     @else

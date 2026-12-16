@@ -65,6 +65,7 @@ new #[Layout('layouts.app')] class extends Component
 <div class="py-12">
     <div class="max-w-2xl mx-auto sm:px-6 lg:px-8">
         <div class="bg-white shadow-sm sm:rounded-lg p-6">
+            <h1>{{ $addon ? 'Изменить услугу' : 'Новая услуга' }}</h1>
 
             <form wire:submit="save" class="space-y-4">
                 <div>

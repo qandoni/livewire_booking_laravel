@@ -1,17 +1,9 @@
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            {{ __('Dashboard') }}
-        </h2>
-    </x-slot>
-
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 text-gray-900">
-                    {{ __("You're logged in!") }}
-                </div>
-            </div>
+    <section class="club">
+        <div class="hero"><small>Личный кабинет</small><h1>{{ auth()->user()->name }}</h1><div class="record"></div></div>
+        <div class="cards">
+            <a class="pad panel" href="/rooms"><h2>Выбрать зал ↗</h2>Цены, фотографии и свободное время</a>
+            <a class="pad panel" href="/bookings"><h2>Мои брони ↗</h2>Оплата, отмена и история посещений</a>
         </div>
-    </div>
+    </section>
 </x-app-layout>

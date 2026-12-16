@@ -1,9 +1,12 @@
 <?php
 
+use App\Models\Room;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Volt\Volt;
 
-Route::view('/', 'welcome');
+Volt::route('/', 'rooms.index');
+Volt::route('/statistics', 'statistics')->middleware(['auth', 'role:admin'])->name('statistics');
 
 Route::view('dashboard', 'dashboard')
     ->middleware(['auth', 'verified'])
@@ -13,10 +16,17 @@ Route::view('profile', 'profile')
     ->middleware(['auth'])
     ->name('profile');
 
-Route::prefix('rooms')->name('rooms.')->middleware('auth')->group(function () {
+Route::prefix('rooms')->name('rooms.')->group(function () {
     Volt::route('/', 'rooms.index')->name('index');
 
-    Route::middleware('role:admin')->group(function () {
+    Route::get('/{room}/photo', function (Room $room) {
+        abort_unless($room->hasPhoto() && ($room->is_active || auth()->user()?->hasRole('admin')), 404);
+
+        return Storage::disk('local')->response($room->photo_path);
+    })->name('photo');
+
+    Route::middleware(['auth', 'role:admin'])->group(function () {
+        Volt::route('/archive', 'rooms.index')->name('archive');
         Volt::route('/create', 'rooms.form')->name('create');
         Volt::route('/{room}/edit', 'rooms.form')->name('edit');
     });

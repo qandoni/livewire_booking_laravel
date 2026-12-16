@@ -16,9 +16,11 @@ new #[Layout('layouts.app')] class extends Component
             abort(403);
         }
 
+        Booking::expirePending();
+        $booking->refresh();
         if ($booking->status !== 'active') {
             $this->redirectRoute('booking.index', navigate: true);
-            session()->flash('error', 'Нельзя оплатить отменённое бронирование.');
+            session()->flash('error', 'Срок оплаты истёк или бронь отменена.');
             return;
         }
 
@@ -41,13 +43,11 @@ new #[Layout('layouts.app')] class extends Component
             DB::transaction(function () {
                 $lockedBooking = Booking::where('id', $this->booking->id)->lockForUpdate()->firstOrFail();
 
-                if ($lockedBooking->status !== 'active' || $lockedBooking->payment_status !== 'pending') {
+                if (!$lockedBooking->canPay()) {
                     throw new RuntimeException('Бронирование нельзя оплатить.');
                 }
 
-                if (random_int(1, 100) <= 20) {
-                    throw new RuntimeException('Платёжный шлюз отклонил транзакцию.');
-                }
+
 
                 $lockedBooking->payment_status = 'paid';
                 $lockedBooking->save();
@@ -80,12 +80,16 @@ new #[Layout('layouts.app')] class extends Component
 ?>
 
 <div class="py-12">
-    <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+    <div class="max-w-2xl mx-auto sm:px-6 lg:px-8">
         <div class="bg-white shadow-sm sm:rounded-lg p-6">
+            <h1>Оплата брони</h1>
 
-            <h3 class="text-lg font-semibold mb-4">Информация о бронировании</h3>
+            <h3 class="text-lg font-semibold mb-4">Детали заказа</h3>
 
             <div class="space-y-3">
+                @if($booking->phone)
+                    <p><strong>Телефон для связи:</strong> {{ $booking->phone }}</p>
+                @endif
                 <p><strong>Комната:</strong> {{ $booking->room->name }}</p>
                 <p>
                     <strong>Дата и время:</strong>
@@ -116,6 +120,10 @@ new #[Layout('layouts.app')] class extends Component
             @elseif ($booking->status === 'cancelled')
                 <p class="mt-6 text-red-600">Отменённое бронирование нельзя оплатить.</p>
             @else
+                <p x-data="{ left: {{ max(0, $booking->created_at->timestamp + 900 - now()->timestamp) }} }"
+                   x-init="let timer = setInterval(() => { if (--left <= 0) { clearInterval(timer); location.reload() } },1000)">
+                    Учебная оплата · осталось <b x-text="Math.floor(left/60)+':'+String(left%60).padStart(2,'0')"></b>
+                </p>
                 <button type="button" wire:click="pay" wire:loading.attr="disabled"
                         class="mt-6 w-full bg-gray-800 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded-md transition">
                     <span wire:loading.remove wire:target="pay">Оплатить {{ number_format($booking->total_price, 2, '.', ' ') }} ₽</span>

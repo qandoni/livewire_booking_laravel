@@ -3,43 +3,74 @@
 use Livewire\Volt\Component;
 use Livewire\Attributes\Layout;
 use App\Models\Booking;
+use App\Models\Room;
+use Livewire\WithPagination;
 use Illuminate\Support\HtmlString;
 
 new #[Layout('layouts.app')] class extends Component
 {
+    use WithPagination;
+
+    public string $search = '';
+
+    public function updatedSearch(): void
+    {
+        $this->resetPage();
+    }
+
     public function with(): array
     {
-        $query = Booking::with(['room', 'addons', 'user']);
+        Booking::expirePending();
+        $isAdmin = auth()->user()->hasRole('admin');
+        $query = Booking::with(['room', 'addons']);
 
-        if (!auth()->user()->hasRole('admin')) {
+        if ($isAdmin) {
+            $query->with('user');
+        } else {
             $query->where('user_id', auth()->id());
         }
 
-        $bookings = $query->get()->sortBy([
-            ['status', 'asc'],
-            ['starts_at', 'desc'],
-        ]);
+        $term = trim($this->search);
+        if ($term !== '') {
+            // SQLite LIKE не учитывает регистр кириллицы корректно.
+            $roomIds = Room::pluck('name', 'id')
+                ->filter(fn ($name) => mb_stripos($name, $term) !== false)
+                ->keys();
+            $query->where(function ($matches) use ($roomIds, $term, $isAdmin) {
+                $matches->whereIn('room_id', $roomIds);
+                if ($isAdmin && preg_match('/^[+0-9()\s-]+$/', $term)) {
+                    $digits = preg_replace('/\D/', '', \App\Phone::normalize($term) ?? '');
+                    if ($digits !== '') {
+                        $matches->orWhere('phone', 'like', '%'.$digits.'%');
+                    }
+                }
+            });
+        }
+
+        $query->orderBy('status')->orderByDesc('starts_at')->orderByDesc('id');
+        $bookings = $isAdmin ? $query->paginate(20) : $query->get();
 
         return [
             'bookings' => $bookings,
+            'isAdmin' => $isAdmin,
         ];
     }
 
     public function cancel($bookingId)
     {
+        Booking::expirePending();
         $booking = Booking::findOrFail($bookingId);
 
         if (!$this->canManageBooking($booking)) {
             abort(403);
         }
 
-        if ($booking->status !== 'active') {
-            session()->flash('error', 'Это бронирование уже отменено.');
+        if ($booking->status !== 'active' || $booking->starts_at->isPast()) {
+            session()->flash('error', 'Отмена недоступна.');
             return;
         }
 
-        $booking->status = 'cancelled';
-        $booking->save();
+        Booking::whereKey($booking->id)->where('status','active')->update(['status'=>'cancelled']);
 
         session()->flash('success', 'Бронирование отменено.');
     }
@@ -58,14 +89,23 @@ new #[Layout('layouts.app')] class extends Component
 };
 ?>
 
-<div class="py-12">
+<div wire:poll.15s class="py-12">
     <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
         <div class="bg-white shadow-sm sm:rounded-lg p-6">
+            <h1>Бронирования</h1>
 
-            <a href="{{ route('booking.create') }}"
-               class="inline-block mb-4 bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700">
-                Новая бронь
-            </a>
+            <div class="filters">
+                <label>Поиск по названию зала{{ $isAdmin ? ' или телефону' : '' }}
+                    <input type="search" wire:model.live.debounce.300ms="search" placeholder="{{ $isAdmin ? 'Название зала или номер телефона' : 'Введите название зала' }}">
+                </label>
+                @if ($search !== '')
+                    <button type="button" wire:click="$set('search', '')" class="text-indigo-600">Сбросить</button>
+                @endif
+                <a href="{{ route('rooms.index') }}"
+               class="inline-block bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700">
+                    Новая бронь
+                </a>
+            </div>
 
             @if (session('success'))
                 <div class="mb-4 rounded-md bg-green-50 border border-green-200 p-3 text-sm text-green-700">
@@ -80,13 +120,15 @@ new #[Layout('layouts.app')] class extends Component
             @endif
 
             @if ($bookings->isEmpty())
-                <p class="text-gray-500">Броней пока нет.</p>
+                <p class="text-gray-500">{{ trim($search) === '' ? 'Броней пока нет.' : 'Бронирований по этому запросу нет.' }}</p>
             @else
                 <div class="overflow-x-auto">
                     <table class="w-full text-left">
                         <thead>
                         <tr class="border-b">
-                            <th class="py-2 pr-4">Заказчик</th>
+                            @if ($isAdmin)
+                                <th class="py-2 pr-4">Заказчик</th>
+                            @endif
                             <th class="pr-4">Комната</th>
                             <th class="pr-4">Начало</th>
                             <th class="pr-4">Конец</th>
@@ -100,17 +142,29 @@ new #[Layout('layouts.app')] class extends Component
 
                         <tbody>
                         @foreach ($bookings as $booking)
-                            <tr class="border-b align-top {{ $booking->status === 'cancelled' ? 'text-gray-400' : '' }}">
-                                <td class="py-3 pr-4">{{ $booking->user->name }}</td>
-                                <td class="py-3 pr-4">{{ $booking->room->name }}</td>
+                            <tr wire:key="booking-{{ $booking->id }}" class="border-b align-top {{ $booking->status === 'cancelled' ? 'text-gray-400' : '' }}">
+                                @if ($isAdmin)
+                                    <td class="py-3 pr-4">{{ $booking->user->name }}
+                                        @if($booking->phone)
+                                            <a class="block whitespace-nowrap text-indigo-600" href="tel:{{ $booking->phone }}">{{ $booking->phone }}</a>
+                                        @else
+                                            <small class="block">Телефон не указан</small>
+                                        @endif
+                                    </td>
+                                @endif
+                                <td class="py-3 pr-4">{{ $booking->room->name }}
+                                    @if(!$isAdmin && $booking->phone)
+                                        <small class="block whitespace-nowrap">{{ $booking->phone }}</small>
+                                    @endif
+                                </td>
                                 <td class="py-3 pr-4 whitespace-nowrap">{{ $booking->starts_at->format('d.m.Y H:i') }}</td>
                                 <td class="py-3 pr-4 whitespace-nowrap">{{ $booking->ends_at->format('d.m.Y H:i') }}</td>
                                 <td class="py-3 pr-4 whitespace-nowrap">{{ number_format($booking->total_price, 2, '.', ' ') }} ₽</td>
-                                <td class="py-3 pr-4">{{ $booking->status === 'active' ? 'Активна' : 'Отменена' }}</td>
+                                <td class="py-3 pr-4">{{ match($booking->status) { 'expired'=>'Срок оплаты истёк', 'cancelled'=>'Отменена', default=>$booking->ends_at->isPast() ? 'Завершена' : 'Активна' } }}</td>
                                 <td class="py-3 pr-4 whitespace-nowrap">
                                     @if ($booking->payment_status === 'paid')
                                         <span class="text-green-600">Оплачено</span>
-                                    @else
+                                    @elseif ($booking->status === 'active')
                                         <span class="text-yellow-600">Ожидает оплаты</span>
                                     @endif
                                 </td>
@@ -122,7 +176,7 @@ new #[Layout('layouts.app')] class extends Component
                                     @endforelse
                                 </td>
                                 <td class="py-3">
-                                    @if ($booking->status === 'active')
+                                    @if ($booking->status === 'active' && $booking->starts_at->isFuture())
                                         @if ($booking->user_id === auth()->id())
                                             @if ($booking->payment_status === 'pending')
                                                 <a href="{{ route('booking.payment', $booking) }}" class="block mb-2 text-indigo-600 hover:text-indigo-800">Оплатить</a>
@@ -148,6 +202,16 @@ new #[Layout('layouts.app')] class extends Component
                         </tbody>
                     </table>
                 </div>
+            @endif
+
+            @if ($isAdmin && ($bookings->hasPages() || $bookings->currentPage() > 1))
+                <nav aria-label="Страницы бронирований" class="line">
+                    <button type="button" class="cta" wire:click="previousPage" @disabled($bookings->onFirstPage())>← Назад</button>
+                    <span aria-live="polite">
+                        Страница {{ $bookings->currentPage() }} из {{ $bookings->lastPage() }} · Всего {{ $bookings->total() }}
+                    </span>
+                    <button type="button" class="cta" wire:click="nextPage" @disabled(!$bookings->hasMorePages())>Далее →</button>
+                </nav>
             @endif
         </div>
     </div>
